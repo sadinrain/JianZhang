@@ -632,13 +632,13 @@ class _SettingsPageState extends State<SettingsPage> {
                 item(
                   Icons.info_outline,
                   '关于简账',
-                  '版本 1.0.3 · 完全离线',
+                  '版本 1.0.4 · 完全离线',
                   () => showDialog<void>(
                     context: c,
                     builder: (ctx) => const AlertDialog(
                       title: Text('简账'),
                       content: Text(
-                        '私人财务日记。无注册、广告、网络连接。账单保存在本机。应用锁用于界面访问控制，不等于数据库文件加密，请定期备份。',
+                        '本机账本已加密，密钥由 Android 系统保护。PIN 用于界面访问控制。换机或卸载前请先创建加密备份并妥善保管密码。',
                       ),
                     ),
                   ),

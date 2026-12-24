@@ -18,13 +18,26 @@ Future<void> main() async {
     final m = LedgerController(db);
     await m.init();
     runApp(LedgerApp(m));
-  } catch (e) {
-    runApp(
-      MaterialApp(
-        home: Scaffold(body: Center(child: Text('无法打开本地账本：$e'))),
-      ),
-    );
+  } catch (_) {
+    runApp(const MaterialApp(home: _StorageError()));
   }
+}
+
+class _StorageError extends StatelessWidget {
+  const _StorageError();
+  @override
+  Widget build(BuildContext context) => const Scaffold(
+    body: SafeArea(
+      child: Center(
+        child: Padding(
+          padding: EdgeInsets.all(28),
+          child: Text(
+            '无法打开本地账本。请勿清除数据或卸载应用。请确认设备已解锁、存储空间充足，再重新打开简账。若仍无法打开，请保留原数据并联系维护者。',
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 class LedgerApp extends StatelessWidget {
@@ -284,8 +297,7 @@ class _LedgerHomeState extends State<LedgerHome> {
   Widget build(BuildContext c) {
     if (m.loading)
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
-    if (m.error != null)
-      return Scaffold(body: Center(child: Text('无法打开账本：${m.error}')));
+    if (m.error != null) return const _StorageError();
     final views = [
       LedgerPage(m, settings, entryDetail, () => record()),
       InsightsPage(m, entryDetail),

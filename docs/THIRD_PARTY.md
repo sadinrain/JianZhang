@@ -6,8 +6,8 @@
 | --- | --- | --- |
 | Flutter 与 flutter_localizations | 界面和本地化 | [Flutter](https://github.com/flutter/flutter/blob/3.50.4/LICENSE) |
 | Material Icons | 界面图标 | [Material Design Icons](https://github.com/google/material-design-icons/blob/master/LICENSE) |
-| drift 2.28.1 | 数据访问 | [drift](https://pub.dev/packages/drift/versions/2.28.1/license) |
-| sqlite3 2.9.4、sqlite3_flutter_libs 0.5.39 | SQLite 绑定和原生库 | [sqlite3](https://pub.dev/packages/sqlite3/versions/2.9.4/license) · [sqlite3_flutter_libs](https://pub.dev/packages/sqlite3_flutter_libs/versions/0.5.39/license) |
+| drift 2.36.0 | 数据访问 | [drift](https://pub.dev/packages/drift/versions/2.36.0/license) |
+| sqlite3 3.9.4、SQLite3MultipleCiphers | SQLite 绑定和加密原生库 | [sqlite3](https://pub.dev/packages/sqlite3/versions/3.9.4/license) · [SQLite3MultipleCiphers](https://github.com/utelle/SQLite3MultipleCiphers/blob/main/LICENSE) |
 | path_provider 2.1.7 | 本地存储路径 | [path_provider](https://pub.dev/packages/path_provider/versions/2.1.7/license) |
 | cryptography 2.9.0 | 备份保护和 PIN 校验 | [cryptography](https://pub.dev/packages/cryptography/versions/2.9.0/license) |
 | archive 4.8.0 | XLSX 打包 | [archive](https://pub.dev/packages/archive/versions/4.8.0/license) |

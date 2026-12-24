@@ -15,6 +15,10 @@ flutter build apk --debug --no-pub
 
 ## 代码与测试
 
+从 v1.0.4 开始，pubspec.yaml 的 sqlite3 构建钩子选择 SQLite3MultipleCiphers。请保留此配置。运行时要求 ChaCha20 加密支持，发布检查要求 ARM64 的 libsqlite3mc.so。Android Keystore 生成的包装密钥不会进入 APK 或 GitHub Secrets。
+
+旧库迁移在 Drift 打开前执行。合并已提交的 WAL 后，使用共享的 v1 表结构将七张表及 rowid 复制到加密临时库，重新解锁，执行完整性、外键和双向差集检查，再在同一目录替换。逻辑表结构版本仍为 1。回归测试见 `test/encrypted_storage_test.dart`。
+
 - `lib/models.dart` 处理金额、分录、余额与统计。`lib/database.dart` 通过 Drift 和 SQLite 管理事务及持久化。`lib/controller.dart` 协调账本和界面状态。
 - `lib/files.dart` 负责表格、备份和 PIN。`android/app/src/main/kotlin` 下的文件桥接调用 Android 系统文件选择器。
 - `test/` 覆盖数据库、分录、导出、备份、PIN 与记账界面。生成演示截图时设置 PREVIEW_FONT、PREVIEW_ICONS 和 PREVIEW_DIR，运行 `flutter test tool/render_test.dart`。脚本仅使用虚构数据和内存数据库。

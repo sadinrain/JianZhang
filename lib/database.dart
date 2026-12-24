@@ -2,15 +2,19 @@ import 'dart:io';
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:path_provider/path_provider.dart';
+import 'encrypted_storage.dart';
 import 'models.dart';
+import 'schema.dart';
 
 class LedgerDatabase extends GeneratedDatabase {
   LedgerDatabase(QueryExecutor executor) : super(executor);
   static Future<LedgerDatabase> open() async {
     final dir = await getApplicationSupportDirectory();
     await dir.create(recursive: true);
+    final file = File('${dir.path}/ledger.sqlite');
+    final setup = await prepareStorage(file, await deviceKey(file));
     return LedgerDatabase(
-      NativeDatabase.createInBackground(File('${dir.path}/ledger.sqlite')),
+      NativeDatabase.createInBackground(file, setup: setup),
     );
   }
 
@@ -23,33 +27,9 @@ class LedgerDatabase extends GeneratedDatabase {
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (m) async {
-      await customStatement(
-        'CREATE TABLE books(id TEXT PRIMARY KEY, name TEXT NOT NULL)',
-      );
-      await customStatement(
-        'CREATE TABLE accounts(id TEXT PRIMARY KEY, book_id TEXT NOT NULL REFERENCES books(id) ON DELETE CASCADE, name TEXT NOT NULL, type TEXT NOT NULL, archived INTEGER NOT NULL DEFAULT 0 CHECK(archived IN(0,1)), UNIQUE(book_id,name))',
-      );
-      await customStatement(
-        'CREATE TABLE categories(id TEXT PRIMARY KEY, book_id TEXT NOT NULL REFERENCES books(id) ON DELETE CASCADE, name TEXT NOT NULL, type TEXT NOT NULL, icon TEXT NOT NULL, sort INTEGER NOT NULL, archived INTEGER NOT NULL DEFAULT 0 CHECK(archived IN(0,1)), UNIQUE(book_id,type,name))',
-      );
-      await customStatement(
-        'CREATE TABLE entries(id TEXT PRIMARY KEY, book_id TEXT NOT NULL REFERENCES books(id) ON DELETE CASCADE, type TEXT NOT NULL, date TEXT NOT NULL, account_id TEXT NOT NULL REFERENCES accounts(id), category_id TEXT REFERENCES categories(id), target_id TEXT REFERENCES accounts(id), refund_of TEXT REFERENCES entries(id), cents INTEGER NOT NULL, note TEXT NOT NULL)',
-      );
-      await customStatement(
-        'CREATE TABLE postings(entry_id TEXT NOT NULL REFERENCES entries(id) ON DELETE CASCADE, seq INTEGER NOT NULL, account_id TEXT REFERENCES accounts(id), category_id TEXT REFERENCES categories(id), kind TEXT NOT NULL, cents INTEGER NOT NULL, PRIMARY KEY(entry_id,seq))',
-      );
-      await customStatement(
-        'CREATE TABLE budgets(book_id TEXT NOT NULL REFERENCES books(id) ON DELETE CASCADE, month TEXT NOT NULL, cents INTEGER NOT NULL CHECK(cents>=0), PRIMARY KEY(book_id,month))',
-      );
-      await customStatement(
-        'CREATE TABLE prefs(key TEXT PRIMARY KEY,value TEXT NOT NULL)',
-      );
-      await customStatement(
-        'CREATE INDEX entries_book_date ON entries(book_id,date DESC)',
-      );
-      await customStatement(
-        'CREATE INDEX postings_account ON postings(account_id)',
-      );
+      for (final statement in schemaV1) {
+        await customStatement(statement);
+      }
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys=ON');

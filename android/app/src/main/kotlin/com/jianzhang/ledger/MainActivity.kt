@@ -15,6 +15,24 @@ class MainActivity : FlutterActivity() {
     private val maxBackup = 20 * 1024 * 1024
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.jianzhang.ledger/storage")
+            .setMethodCallHandler { call, result ->
+                if (call.method != "databaseKey") {
+                    result.notImplemented()
+                    return@setMethodCallHandler
+                }
+                val allowCreate = call.arguments == true
+                io.execute {
+                    try {
+                        val key = DatabaseKey.load(applicationContext, allowCreate)
+                        runOnUiThread {
+                            try { result.success(key) } finally { key.fill(0) }
+                        }
+                    } catch (_: Exception) {
+                        runOnUiThread { result.error("key_unavailable", "本机密钥不可用", null) }
+                    }
+                }
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.jianzhang.ledger/files").setMethodCallHandler { call, response ->
             if (pending != null) { response.error("busy", "已有文件操作正在执行", null); return@setMethodCallHandler }
             try {

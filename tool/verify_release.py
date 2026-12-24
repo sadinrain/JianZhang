@@ -46,7 +46,8 @@ def verify(tag, apk):
         libs = {name for name in z.namelist() if name.startswith("lib/")}
     prefix = "lib/arm64-v8a/"
     require(all(name.startswith(prefix) for name in libs), "Unexpected ABI")
-    for lib in ("libapp.so", "libflutter.so", "libsqlite3.so", "libdartjni.so"):
+    require(prefix + "libsqlite3.so" not in libs, "Unexpected plaintext SQLite library")
+    for lib in ("libapp.so", "libflutter.so", "libsqlite3mc.so", "libdartjni.so"):
         require(prefix + lib in libs, f"Missing {lib}")
     dest = Path("dist") / f"JianZhang-{tag}-arm64-v8a.apk"
     dest.parent.mkdir(exist_ok=True)
