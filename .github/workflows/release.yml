@@ -1,0 +1,102 @@
+name: Android release
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: >-
+      github.repository == 'sadinrain/JianZhang' &&
+      ((github.event_name == 'push' && github.event.created && !github.event.deleted) ||
+       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check version tag
+        run: |
+          tag="$GITHUB_REF_NAME"
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            tag="v$(sed -n 's/^version: \([0-9.]*\)+[0-9]*$/\1/p' pubspec.yaml)"
+          fi
+          python3 tool/verify_release.py "$tag"
+          echo "RELEASE_TAG=$tag" >> "$GITHUB_ENV"
+      - name: Set up Flutter 3.50.4 and Android
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          echo "JAVA_HOME=$JAVA_HOME" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME/bin" >> "$GITHUB_PATH"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+          curl -fsSL --retry 3 https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_3.50.4-stable.tar.xz -o "$RUNNER_TEMP/flutter.tar.xz"
+          echo "42e2c5ae1fb14b1653570b17d5f7b30d11cc3fb412d03e695ef8150bb8abf468  $RUNNER_TEMP/flutter.tar.xz" | sha256sum -c -
+          tar -xf "$RUNNER_TEMP/flutter.tar.xz" -C "$RUNNER_TEMP"
+          sudo apt-get update -qq
+          sudo apt-get install -y libsqlite3-dev
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36' 'platforms;android-35' 'build-tools;36.0.0' 'ndk;28.2.13676358' 'cmake;3.22.1'
+          chmod +x android/gradlew
+      - name: Analyze and test
+        run: |
+          flutter config --no-analytics --jdk-dir "$JAVA_HOME"
+          flutter pub get --enforce-lockfile
+          flutter analyze --no-pub
+          flutter test --no-pub
+      - name: Sign ARM64 APK
+        env:
+          KEYSTORE_B64: ${{ secrets.JIANZHANG_KEYSTORE_BASE64 }}
+          SIGNING_PASSWORD: ${{ secrets.JIANZHANG_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          : "${KEYSTORE_B64:?Missing JIANZHANG_KEYSTORE_BASE64}"
+          : "${SIGNING_PASSWORD:?Missing JIANZHANG_KEYSTORE_PASSWORD}"
+          umask 077
+          JIANZHANG_SIGNING_DIR=$(mktemp -d "$RUNNER_TEMP/signing.XXXXXXXX")
+          export JIANZHANG_SIGNING_DIR
+          trap 'rm -rf -- "$JIANZHANG_SIGNING_DIR"' EXIT
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$JIANZHANG_SIGNING_DIR/jianzhang-release.jks"
+          printf '%s' "$SIGNING_PASSWORD" > "$JIANZHANG_SIGNING_DIR/release-password.txt"
+          unset KEYSTORE_B64 SIGNING_PASSWORD
+          flutter build apk --release --no-pub --target-platform android-arm64 --no-tree-shake-icons
+      - name: Verify and package
+        run: python3 tool/verify_release.py "$RELEASE_TAG" --apk build/app/outputs/flutter-apk/app-release.apk
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: signed-arm64
+          path: dist/
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
+
+  publish:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: signed-arm64
+          path: dist
+      - name: Publish verified APK and SHA-256
+        working-directory: dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          apk="JianZhang-$GITHUB_REF_NAME-arm64-v8a.apk"
+          sha256sum -c "$apk.sha256"
+          commit=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_REF_NAME" --jq .sha)
+          test "$commit" = "$GITHUB_SHA"
+          gh release create "$GITHUB_REF_NAME" "$apk" "$apk.sha256" --repo "$GITHUB_REPOSITORY" --verify-tag --title "简账 $GITHUB_REF_NAME" --generate-notes
