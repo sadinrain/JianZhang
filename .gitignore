@@ -57,3 +57,14 @@ release-password.txt
 /dist/
 __pycache__/
 .env
+.env.*
+*.pem
+*.key
+*.apk
+*.aab
+*.sqlite*
+*.db
+*.db-*
+简账-*.json
+简账-*.csv
+简账-*.xlsx
