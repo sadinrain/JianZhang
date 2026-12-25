@@ -643,7 +643,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 item(
                   Icons.info_outline,
                   '关于简账',
-                  '版本 1.1.1 · 完全离线',
+                  '版本 1.2.0 · 完全离线',
                   () => showDialog<void>(
                     context: c,
                     builder: (ctx) => const AlertDialog(

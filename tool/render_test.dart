@@ -213,6 +213,33 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('洞察').last);
     await capture('03-insights');
+    await tester.tap(find.text('收支日历'));
+    await tester.pumpAndSettle();
+    final now = DateTime.now();
+    final sample = m.entries.firstWhere((e) => e.type == 'income');
+    for (final (date, value) in [
+      (4, 10000),
+      (9, 125000),
+      (13, 8600),
+      (21, 28000),
+    ]) {
+      m.entries.add(
+        sample.copy(
+          id: newId(),
+          date: day(DateTime(now.year, now.month, date)),
+          cents: value,
+        ),
+      );
+    }
+    await tester.tap(
+      find.byKey(ValueKey(day(DateTime(now.year, now.month, 9)))),
+    );
+    await capture('08-calendar');
+    await tester.tap(find.text('只看收入'));
+    await capture('09-daily-income');
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    await tester.runAsync(m.reload);
     await tester.tap(find.text('资产').last);
     await capture('04-assets');
     expect(tester.takeException(), isNull);

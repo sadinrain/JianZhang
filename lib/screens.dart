@@ -6,6 +6,8 @@ import 'design.dart';
 import 'models.dart';
 import 'smart_page.dart';
 
+part 'calendar.dart';
+
 Widget amountText(
   BuildContext c,
   int n, {
@@ -472,6 +474,21 @@ class _InsightsState extends State<InsightsPage> {
           '洞察',
           '了解我的消费',
           actions: [
+            OutlinedButton.icon(
+              icon: const Icon(Icons.calendar_month_outlined, size: 18),
+              label: const Text('收支日历'),
+              onPressed: () => Navigator.push(
+                c,
+                MaterialPageRoute(
+                  builder: (_) => IncomeCalendar(
+                    m,
+                    widget.openEntry,
+                    initial: index == 3 ? r.start : selected,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
             IconBox(
               Icons.calendar_today_outlined,
               onTap: pickRange,
