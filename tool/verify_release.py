@@ -44,10 +44,15 @@ def verify(tag, apk):
     require("android.permission.INTERNET" not in permissions, "Network permission")
     with zipfile.ZipFile(apk) as z:
         libs = {name for name in z.namelist() if name.startswith("lib/")}
+        for lang in ("chi_sim", "eng"):
+            model = f"assets/tessdata/{lang}.traineddata"
+            original = (Path("android/app/src/main") / model).read_bytes()
+            require(original and z.read(model) == original, f"Invalid model: {model}")
     prefix = "lib/arm64-v8a/"
     require(all(name.startswith(prefix) for name in libs), "Unexpected ABI")
     require(prefix + "libsqlite3.so" not in libs, "Unexpected plaintext SQLite library")
-    for lib in ("libapp.so", "libflutter.so", "libsqlite3mc.so", "libdartjni.so"):
+    for lib in ("libapp.so", "libflutter.so", "libsqlite3mc.so", "libdartjni.so",
+                "libtesseract.so", "libleptonica.so"):
         require(prefix + lib in libs, f"Missing {lib}")
     dest = Path("dist") / f"JianZhang-{tag}-arm64-v8a.apk"
     dest.parent.mkdir(exist_ok=True)

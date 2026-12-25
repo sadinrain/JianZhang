@@ -12,6 +12,35 @@ class LedgerController extends ChangeNotifier {
   List<LedgerCategory> categories = [];
   List<Entry> entries = [];
   Map<String, int> budgets = {};
+  Map<String, String> _paymentDefaults = {};
+  String get _paymentPrefix => 'smart:payment:$bookId:';
+
+  // An explicit empty ID opts out of the same-name fallback.
+  Account? defaultPaymentAccount(String source) {
+    final saved = _paymentDefaults[source];
+    return accounts
+        .where(
+          (a) =>
+              !a.archived &&
+              a.bookId == bookId &&
+              (saved == null ? a.name == source : a.id == saved),
+        )
+        .firstOrNull;
+  }
+
+  Future<void> setPaymentDefault(String source, String id) async {
+    if (id.isNotEmpty &&
+        !accounts.any((a) => a.bookId == bookId && !a.archived && a.id == id)) {
+      throw const FormatException('请选择当前账本的可用账户');
+    }
+    final book = bookId;
+    await db.setPref('$_paymentPrefix$source', id);
+    if (bookId == book) {
+      _paymentDefaults[source] = id;
+      notifyListeners();
+    }
+  }
+
   String bookId = '';
   bool dark = false;
   String? lock;
@@ -48,6 +77,14 @@ class LedgerController extends ChangeNotifier {
     books = await db.books();
     if (!books.any((b) => b.id == bookId)) bookId = books.first.id;
     accounts = await db.accounts(bookId);
+    final prefix = _paymentPrefix;
+    _paymentDefaults = {
+      for (final row in await db.rows(
+        'SELECT key,value FROM prefs WHERE instr(key,?)=1',
+        [prefix],
+      ))
+        (row['key'] as String).substring(prefix.length): row['value'] as String,
+    };
     categories = await db.categories(bookId);
     entries = await db.entries(bookId);
     budgets = await db.budgets(bookId);

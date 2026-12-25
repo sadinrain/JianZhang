@@ -12,3 +12,5 @@
 | cryptography 2.9.0 | 备份保护和 PIN 校验 | [cryptography](https://pub.dev/packages/cryptography/versions/2.9.0/license) |
 | archive 4.8.0 | XLSX 打包 | [archive](https://pub.dev/packages/archive/versions/4.8.0/license) |
 | Gradle Wrapper | Android 构建 | [Gradle](https://github.com/gradle/gradle/blob/master/LICENSE) |
+| Tesseract4Android 4.9.0 | 离线 OCR 与原生图像处理 | [Tesseract4Android](https://github.com/adaptech-cz/Tesseract4Android) |
+| tessdata_fast | 简体中文与英文识别模型 | [上游模型](https://github.com/tesseract-ocr/tessdata_fast) · [Apache 2.0](../android/app/src/main/assets/tessdata/LICENSE) |

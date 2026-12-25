@@ -4,6 +4,7 @@ import 'controller.dart';
 import 'design.dart';
 import 'files.dart';
 import 'models.dart';
+import 'smart_page.dart';
 
 Future<void> accountEditor(
   BuildContext context,
@@ -545,6 +546,16 @@ class _SettingsPageState extends State<SettingsPage> {
               ],
             ),
           ),
+          const SectionTitle('智能记账'),
+          Panel(
+            padding: EdgeInsets.zero,
+            child: item(
+              Icons.document_scanner_outlined,
+              '截图与支付通知',
+              '逐笔核对 · 管理待确认账单与权限',
+              () => openSmart(c, m),
+            ),
+          ),
           SectionTitle('导出与备份'),
           Panel(
             padding: EdgeInsets.zero,
@@ -632,7 +643,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 item(
                   Icons.info_outline,
                   '关于简账',
-                  '版本 1.0.4 · 完全离线',
+                  '版本 1.1.1 · 完全离线',
                   () => showDialog<void>(
                     context: c,
                     builder: (ctx) => const AlertDialog(

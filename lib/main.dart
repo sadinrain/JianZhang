@@ -10,6 +10,8 @@ import 'models.dart';
 import 'record.dart';
 import 'screens.dart';
 import 'settings.dart';
+import 'smart.dart';
+import 'smart_page.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -142,7 +144,10 @@ class _LockGateState extends State<LockGate> with WidgetsBindingObserver {
       children: [
         Offstage(
           offstage: active,
-          child: TickerMode(enabled: !active, child: widget.child),
+          child: ExcludeFocus(
+            excluding: active,
+            child: TickerMode(enabled: !active, child: widget.child),
+          ),
         ),
         if (active)
           Scaffold(
@@ -199,6 +204,26 @@ class LedgerHome extends StatefulWidget {
 
 class _LedgerHomeState extends State<LedgerHome> {
   LedgerController get m => widget.m;
+  @override
+  void initState() {
+    super.initState();
+    SmartInbox.instance.start((id, message) {
+      if (!mounted) return;
+      if (message != null) toast(context, message);
+      if (id == null) return;
+      final draft = SmartInbox.instance.rows
+          .where((d) => d.id == id)
+          .firstOrNull;
+      if (draft != null) reviewPayment(context, m, draft);
+    });
+  }
+
+  @override
+  void dispose() {
+    SmartInbox.instance.stop();
+    super.dispose();
+  }
+
   int page = 0;
   void settings() => Navigator.push(
     context,
@@ -314,7 +339,24 @@ class _LedgerHomeState extends State<LedgerHome> {
       builder: (c, _) => Scaffold(
         body: SafeArea(
           bottom: false,
-          child: IndexedStack(index: page, children: views),
+          child: Column(
+            children: [
+              ListenableBuilder(
+                listenable: SmartInbox.instance,
+                builder: (c, _) => SmartInbox.instance.reading
+                    ? const Column(
+                        children: [
+                          LinearProgressIndicator(),
+                          Text('正在本机识别截图…'),
+                        ],
+                      )
+                    : const SizedBox.shrink(),
+              ),
+              Expanded(
+                child: IndexedStack(index: page, children: views),
+              ),
+            ],
+          ),
         ),
         bottomNavigationBar: SafeArea(
           top: false,

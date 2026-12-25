@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'controller.dart';
 import 'design.dart';
 import 'models.dart';
+import 'smart_page.dart';
 
 Widget amountText(
   BuildContext c,
@@ -174,6 +175,8 @@ class _LedgerPageState extends State<LedgerPage> {
           '简账',
           m.bookName,
           actions: [
+            SmartButton(m),
+            const SizedBox(width: 8),
             IconBox(
               Icons.search_rounded,
               tooltip: '搜索',

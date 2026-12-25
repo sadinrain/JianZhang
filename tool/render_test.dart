@@ -10,9 +10,10 @@ import 'package:ledger/controller.dart';
 import 'package:ledger/database.dart';
 import 'package:ledger/main.dart';
 import 'package:ledger/models.dart';
+import 'package:ledger/smart.dart';
 
 void main() {
-  testWidgets('render the four implemented screens with synthetic data', (
+  testWidgets('render ledger and payment review with synthetic data', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(412, 892);
@@ -163,6 +164,43 @@ void main() {
     }
 
     await capture('01-ledger');
+    final inbox = SmartInbox.instance;
+    inbox.sources = {
+      'com.tencent.mm': '微信',
+      'com.eg.android.AlipayGphone': '支付宝',
+      'com.unionpay': '云闪付',
+      'cmb.pb': '招商银行',
+      'com.chinamworld.main': '建设银行',
+      'com.icbc': '工商银行',
+    };
+    inbox.rows = [
+      PaymentDraft({
+        'id': 'draft-demo',
+        'source': '截图',
+        'date': day(DateTime.now()),
+        'type': 'expense',
+        'shop': '示例咖啡',
+        'method': '零钱',
+        'cents': 2850,
+      }),
+    ];
+    await tester.tap(find.byTooltip('智能记账'));
+    await capture('05-smart');
+    await tester.tap(find.text('默认付款账户'));
+    await capture('07-defaults');
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('示例咖啡').first);
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 250)),
+    );
+    await capture('06-review');
+    expect(find.text('核对账单'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.close).last);
+    await tester.pumpAndSettle();
+    inbox.rows = [];
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('记一笔'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('3').last);

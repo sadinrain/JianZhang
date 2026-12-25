@@ -370,6 +370,7 @@ class LedgerDatabase extends GeneratedDatabase {
         es = table('entries'),
         bud = table('budgets');
     if (bs.isEmpty) throw const FormatException('备份中没有账本');
+    await exec("DELETE FROM prefs WHERE key LIKE 'smart:%'");
     // FK deletion order preserves existing data if any validation or insertion fails.
     await exec('DELETE FROM postings');
     await exec("DELETE FROM entries WHERE type='refund'");
