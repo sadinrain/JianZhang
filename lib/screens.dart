@@ -96,16 +96,9 @@ class TransactionTile extends StatelessWidget {
 
 class LedgerPage extends StatefulWidget {
   final LedgerController m;
-  final VoidCallback settings;
   final ValueChanged<Entry> openEntry;
   final VoidCallback record;
-  const LedgerPage(
-    this.m,
-    this.settings,
-    this.openEntry,
-    this.record, {
-    super.key,
-  });
+  const LedgerPage(this.m, this.openEntry, this.record, {super.key});
   @override
   State<LedgerPage> createState() => _LedgerPageState();
 }
@@ -115,6 +108,13 @@ class _LedgerPageState extends State<LedgerPage> {
   DateTime? exact;
   String query = '', filter = 'all';
   bool search = false;
+  void resetFilters() => setState(() {
+    exact = null;
+    filter = 'all';
+    query = '';
+    search = false;
+  });
+
   LedgerController get m => widget.m;
   Future<void> pickMonth() async {
     final d = await showDatePicker(
@@ -151,21 +151,29 @@ class _LedgerPageState extends State<LedgerPage> {
             .where((e) => month(selected) == e.date.substring(0, 7))
             .toList(),
         t = totals(monthly);
+    final keyword = query.toLowerCase();
     final visible = monthly
         .where(
           (e) =>
               (exact == null || e.date == day(exact!)) &&
               (filter == 'all' || filter == e.type) &&
-              [
-                e.note,
-                m.accountNames[e.accountId] ?? '',
-                m.accountNames[e.targetId] ?? '',
-                m.categoryNames[e.categoryId] ?? '',
-                txnTypes[e.type] ?? '',
-                e.date,
-              ].any((s) => s.toLowerCase().contains(query.toLowerCase())),
+              (keyword.isEmpty ||
+                  [
+                    e.note,
+                    m.accountNames[e.accountId] ?? '',
+                    m.accountNames[e.targetId] ?? '',
+                    m.categoryNames[e.categoryId] ?? '',
+                    txnTypes[e.type] ?? '',
+                    e.date,
+                  ].any((s) => s.toLowerCase().contains(keyword))),
         )
         .toList();
+    final filtered = query.isNotEmpty || filter != 'all' || exact != null;
+    final (emptyTitle, emptyHint) = query.isNotEmpty
+        ? ('未找到相关流水', '试试其他关键词，或重置筛选查看整月流水')
+        : filtered
+        ? ('没有符合条件的流水', '试试其他日期或流水类型')
+        : ('还没有账单', '每一笔都值得记录');
     final groups = <String, List<Entry>>{};
     for (final e in visible) {
       (groups[e.date] ??= []).add(e);
@@ -180,15 +188,12 @@ class _LedgerPageState extends State<LedgerPage> {
             SmartButton(m),
             const SizedBox(width: 8),
             IconBox(
-              Icons.search_rounded,
-              tooltip: '搜索',
-              onTap: () => setState(() => search = !search),
-            ),
-            const SizedBox(width: 8),
-            IconBox(
-              Icons.settings_outlined,
-              tooltip: '设置',
-              onTap: widget.settings,
+              search ? Icons.close_rounded : Icons.search_rounded,
+              tooltip: search ? '关闭搜索' : '搜索',
+              onTap: () => setState(() {
+                search = !search;
+                if (!search) query = '';
+              }),
             ),
           ],
         ),
@@ -201,7 +206,7 @@ class _LedgerPageState extends State<LedgerPage> {
                 hintText: '搜索备注、账户、分类',
                 prefixIcon: Icon(Icons.search),
               ),
-              onChanged: (v) => setState(() => query = v),
+              onChanged: (v) => setState(() => query = v.trim()),
             ),
           ),
         Row(
@@ -281,14 +286,22 @@ class _LedgerPageState extends State<LedgerPage> {
             label: Text(filter == 'all' ? '筛选' : txnTypes[filter]!),
           ),
         ),
-        if (exact != null)
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-              onPressed: () => setState(() => exact = null),
-              icon: const Icon(Icons.close),
-              label: const Text('显示整月'),
-            ),
+        if (filtered)
+          Wrap(
+            alignment: WrapAlignment.end,
+            children: [
+              if (exact != null && (filter != 'all' || query.isNotEmpty))
+                TextButton(
+                  onPressed: () => setState(() => exact = null),
+                  child: const Text('显示整月'),
+                ),
+              if (visible.isNotEmpty)
+                TextButton.icon(
+                  onPressed: resetFilters,
+                  icon: const Icon(Icons.restart_alt_rounded),
+                  label: const Text('重置筛选'),
+                ),
+            ],
           ),
         if (visible.isEmpty)
           Panel(
@@ -297,22 +310,23 @@ class _LedgerPageState extends State<LedgerPage> {
               child: Column(
                 children: [
                   Icon(
-                    Icons.receipt_long_outlined,
+                    filtered
+                        ? Icons.search_off_rounded
+                        : Icons.receipt_long_outlined,
                     size: 40,
                     color: mutedColor(c),
                   ),
                   const SizedBox(height: 10),
-                  Text(
-                    query.isEmpty && filter == 'all' ? '还没有账单' : '没有符合条件的账单',
-                    style: Theme.of(c).textTheme.titleMedium,
-                  ),
+                  Text(emptyTitle, style: Theme.of(c).textTheme.titleMedium),
                   const SizedBox(height: 7),
-                  const SmallLabel('每一笔都值得记录'),
+                  SmallLabel(emptyHint),
                   const SizedBox(height: 12),
                   FilledButton.icon(
-                    onPressed: widget.record,
-                    icon: const Icon(Icons.add),
-                    label: const Text('记第一笔'),
+                    onPressed: filtered ? resetFilters : widget.record,
+                    icon: Icon(
+                      filtered ? Icons.restart_alt_rounded : Icons.add,
+                    ),
+                    label: Text(filtered ? '重置筛选' : '记第一笔'),
                   ),
                 ],
               ),
@@ -373,6 +387,7 @@ class InsightsPage extends StatefulWidget {
 
 class _InsightsState extends State<InsightsPage> {
   int index = 1;
+  bool cumulative = true;
   DateTime selected = DateTime.now();
   DateRange? custom;
   DateRange get range => switch (index) {
@@ -445,19 +460,7 @@ class _InsightsState extends State<InsightsPage> {
     final days = math.max(1, end.difference(r.start).inDays + 1);
     final budget = index == 1 ? m.budgets[month(selected)] ?? 0 : 0;
     final cats = categoryTotals(es);
-    final bars = List.generate(
-      math.max(1, r.end.difference(r.start).inDays + 1),
-      (i) {
-        final d = day(r.start.add(Duration(days: i)));
-        return totals(es.where((e) => e.date == d)).expense;
-      },
-    );
-    final cumulative = <int>[];
-    int sum = 0;
-    for (final b in bars) {
-      sum += b;
-      cumulative.add(sum);
-    }
+    final trend = r.expenseTrend(es, cumulative: cumulative);
     final out = cats.entries.where((e) => e.value > 0).toList();
     final palette = [
       for (final x in out)
@@ -646,21 +649,34 @@ class _InsightsState extends State<InsightsPage> {
         const SizedBox(height: 12),
         Panel(
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
                 children: [
                   Text('支出趋势', style: Theme.of(c).textTheme.titleMedium),
-                  const Spacer(),
-                  const SmallLabel('累计'),
+                  SizedBox(
+                    width: 132,
+                    child: SegmentBar(
+                      const ['每天', '总量'],
+                      cumulative ? 1 : 0,
+                      (i) => setState(() => cumulative = i == 1),
+                    ),
+                  ),
                 ],
               ),
               const SizedBox(height: 12),
               SizedBox(
                 height: 114,
                 width: double.infinity,
-                child: CustomPaint(
-                  painter: TrendPainter(cumulative, mutedColor(c), accent(c)),
+                child: Semantics(
+                  container: true,
+                  label: cumulative ? '从期初累计的净支出' : '每日净支出',
+                  child: CustomPaint(
+                    painter: TrendPainter(trend, mutedColor(c), accent(c)),
+                  ),
                 ),
               ),
               Row(

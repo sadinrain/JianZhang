@@ -232,6 +232,26 @@ Map<String, int> balances(Iterable<Entry> es) {
 class DateRange {
   final DateTime start, end;
   const DateRange(this.start, this.end);
+  List<int> expenseTrend(Iterable<Entry> entries, {required bool cumulative}) {
+    final grouped = <String, List<Entry>>{};
+    for (final entry in entries) {
+      (grouped[entry.date] ??= []).add(entry);
+    }
+    final values = <int>[];
+    var sum = 0;
+    final last = DateTime.utc(end.year, end.month, end.day);
+    for (
+      var date = DateTime.utc(start.year, start.month, start.day);
+      !date.isAfter(last);
+      date = date.add(const Duration(days: 1))
+    ) {
+      final expense = totals(grouped[day(date)] ?? const []).expense;
+      sum += expense;
+      values.add(cumulative ? sum : expense);
+    }
+    return values;
+  }
+
   bool contains(String d) =>
       d.compareTo(day(start)) >= 0 && d.compareTo(day(end)) <= 0;
   static DateRange forMonth(DateTime date) => DateRange(

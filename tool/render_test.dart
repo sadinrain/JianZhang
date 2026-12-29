@@ -164,6 +164,12 @@ void main() {
     }
 
     await capture('01-ledger');
+    await tester.tap(find.byTooltip('搜索'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '咖啡');
+    await capture('10-search');
+    await tester.tap(find.text('重置筛选'));
+    await tester.pumpAndSettle();
     final inbox = SmartInbox.instance;
     inbox.sources = {
       'com.tencent.mm': '微信',
@@ -213,6 +219,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('洞察').last);
     await capture('03-insights');
+    await tester.tap(find.text('每天'));
+    await capture('11-daily');
     await tester.tap(find.text('收支日历'));
     await tester.pumpAndSettle();
     final now = DateTime.now();

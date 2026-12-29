@@ -324,7 +324,7 @@ class _LedgerHomeState extends State<LedgerHome> {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     if (m.error != null) return const _StorageError();
     final views = [
-      LedgerPage(m, settings, entryDetail, () => record()),
+      LedgerPage(m, entryDetail, () => record()),
       InsightsPage(m, entryDetail),
       AssetsPage(m, settings, () => record(type: 'transfer'), entryDetail),
     ];

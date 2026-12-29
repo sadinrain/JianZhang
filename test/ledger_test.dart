@@ -39,6 +39,30 @@ void main() {
     categoryId: ct.firstWhere((x) => x.type == 'income').id,
     cents: 10000,
   );
+  test('支出趋势按自然日汇总，跨期退款计入到账日，空白日补零', () {
+    final range = DateRange(DateTime(2024, 2, 28), DateTime(2024, 3, 2));
+    final original = expense(date: '2024-01-30');
+    final entries = [
+      original,
+      original.copy(
+        id: newId(),
+        type: 'refund',
+        date: '2024-02-28',
+        cents: 501,
+        refundOf: original.id,
+      ),
+      income().copy(date: '2024-02-29'),
+      expense(date: '2024-03-01', cents: 1500),
+      expense(date: '2024-03-01', cents: 1),
+    ];
+    expect(range.expenseTrend(entries, cumulative: false), [-501, 0, 1501, 0]);
+    expect(range.expenseTrend(entries, cumulative: true), [
+      -501,
+      -501,
+      1000,
+      1000,
+    ]);
+  });
   test('exact cents and dates reject invalid values', () {
     expect(parseMoney('0.01'), 1);
     expect(parseMoney('20.01'), 2001);
